@@ -1,0 +1,56 @@
+services:
+  robotics:
+    build: ./robotics
+    container_name: robotics
+    environment:
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+      - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+      - ROS_DOMAIN_ID=42  # optional, but can help; set fastdds discovery server instead
+      - ROS_DISCOVERY_SERVER=127.0.0.1:11811
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+    networks:
+      - drone_net
+    command: ["bash", "/entrypoint.sh"]
+
+  simulation:
+    build: ./simulation
+    container_name: simulation
+    environment:
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+      - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+      - ROS_DOMAIN_ID=42
+      - ROS_DISCOVERY_SERVER=robotics:11811
+      - PX4_HOME_LAT=47.397742
+      - PX4_HOME_LON=8.545594
+      - PX4_HOME_ALT=488.0
+      - LIBGL_ALWAYS_SOFTWARE=1   # программный рендеринг, если нет GPU
+    devices:
+      - /dev/dri:/dev/dri         # проброс GPU (игнорируется если нет)
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - $HOME/.Xauthority:/home/px4/.Xauthority:ro   # авторизация X11
+    networks:
+      - drone_net
+    depends_on:
+      - robotics
+    command: ["bash", "/entrypoint.sh"]
+
+  ai:
+    build: ./ai
+    container_name: ai
+    environment:
+      - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+      - ROS_DOMAIN_ID=42
+      - ROS_DISCOVERY_SERVER=robotics:11811
+    networks:
+      - drone_net
+    depends_on:
+      - robotics
+    command: ["bash", "/entrypoint.sh"]
+
+networks:
+  drone_net:
+    driver: bridge
